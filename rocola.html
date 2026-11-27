@@ -120,6 +120,9 @@ select.inp{color:var(--tinta)}select.inp option{background:var(--t-b1);color:#ff
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
 <script>
+// Codifica para meter texto dentro de onclick='...': encodeURIComponent deja pasar el apóstrofo (Pa' na...) y rompía el clic
+function encA(s){return encodeURIComponent(String(s==null?'':s)).replace(/'/g,'%27');}
+
 var firebaseConfig=NEGOCIO.firebase;
 firebase.initializeApp(firebaseConfig);
 try{firebase.auth();}catch(e){}   // si este navegador es de un equipo autorizado, la base lo reconoce (modo staff)
@@ -201,7 +204,7 @@ function pintarResultados(items){
   if(!items||!items.length){cont.innerHTML='<div class="spin">Sin resultados. Prueba con otro nombre.</div>';return;}
   cont.innerHTML='<div class="label" style="margin-top:6px">👇 Toca la correcta para pedirla</div>'+items.map(function(it){
     var no=motivoNo(it.v,it.titulo);
-    return'<div class="result'+(no?' off':'')+'"'+(no?'':' onclick="pedir(\''+it.v+'\',\''+encodeURIComponent(it.titulo)+'\',\''+encodeURIComponent(it.canal)+'\')"')+'>'
+    return'<div class="result'+(no?' off':'')+'"'+(no?'':' onclick="pedir(\''+it.v+'\',\''+encA(it.titulo)+'\',\''+encA(it.canal)+'\')"')+'>'
       +'<img src="'+it.thumb+'">'
       +'<div><div class="rt">'+esc(it.titulo)+'</div><div class="rc">'+esc(it.canal)+(it.dur?' · '+rrMin(it.dur):'')+'</div>'+(no?'<div class="motivo">'+esc(no)+'</div>':'')+'</div>'
     +'</div>';

@@ -142,6 +142,9 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:0;bac
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
 <script>
+// Codifica para meter texto dentro de onclick='...': encodeURIComponent deja pasar el apóstrofo (Pa' na...) y rompía el clic
+function encA(s){return encodeURIComponent(String(s==null?'':s)).replace(/'/g,'%27');}
+
 var firebaseConfig=NEGOCIO.firebase;
 firebase.initializeApp(firebaseConfig);
 var db=firebase.database();
@@ -740,13 +743,14 @@ function importarHistorialExcel(inp){
       var muestra=cambios.slice(0,10).map(function(c){
         return '• '+c.nombre.slice(0,34)+(c.upd.veces!=null?': '+c.antes+' → '+c.upd.veces+' veces':' (datos)');
       }).join('\n');
-      if(!confirm('📊 Se aplicarán cambios a '+cambios.length+' canciones:\n\n'+muestra+(cambios.length>10?'\n… y '+(cambios.length-10)+' más':'')+'\n\n¿Aplicar? (El resto del historial queda intacto)'))return;
+      djConfirmar('📊 Se aplicarán cambios a '+cambios.length+' canciones:\n\n'+muestra+(cambios.length>10?'\n… y '+(cambios.length-10)+' más':'')+'\n\n¿Aplicar? (El resto del historial queda intacto)','✅ Aplicar',function(){
       var pend=cambios.length;
       cambios.forEach(function(c){
         db.ref('historialMusica/'+c.vid).update(c.upd,function(){
           pend--;
           if(pend===0)alert('✅ Historial corregido: '+cambios.length+' canciones actualizadas.\nDesde ahora el top solo crece con pedidos reales — las automáticas no suman.');
         });
+      });
       });
     };
     r.readAsArrayBuffer(f);
@@ -821,7 +825,9 @@ function publicarAhora(){
 }
 function vetar(videoId,cancion){
   if(!videoId)return;
-  if(!confirm('🚫 Vetar "'+limpiarTexto(cancion)+'"\n\nNo se podrá volver a pedir ni sonará en automático. El veto se quita en ⚙️ Reglas.'))return;
+  djConfirmar('🚫 Vetar "'+limpiarTexto(cancion)+'"\n\nNo se podrá volver a pedir ni sonará en automático. El veto se quita en ⚙️ Reglas.','🚫 Vetar',function(){_vetarYa(videoId,cancion);});
+}
+function _vetarYa(videoId,cancion){
   db.ref('djVetadas/'+videoId).set({cancion:limpiarTexto(cancion).slice(0,200),ts:Date.now()});
   pedidos.forEach(function(p){if(!p.played&&p.videoId===videoId&&p.key&&!(actual&&actual.key===p.key)){p.played=true;db.ref('musica/'+p.key+'/played').set(true);}});
   if(actual&&actual.videoId===videoId&&!actual.played){actual._noContar=true;_videosBloqueados[videoId]=true;siguiente();}
@@ -830,6 +836,14 @@ function vetarActual(){if(actual&&!actual.played)vetar(actual.videoId,actual.can
 
 function djModal(html){var m=document.getElementById('djModal');m.innerHTML='<div class="djm-box">'+html+'</div>';m.style.display='flex';}
 function djModalCerrar(){document.getElementById('djModal').style.display='none';}
+// Confirmación dentro de la página: el navegador puede bloquear las ventanas de confirmación (pantalla completa, o si alguna vez se marcó "no mostrar más diálogos")
+var _djOk=null;
+function djConfirmar(msg,txtSi,fn){
+  _djOk=fn;
+  djModal('<div style="white-space:pre-line;font-size:15px;line-height:1.5;color:#eee">'+esc(msg)+'</div>'
+    +'<div class="djm-b" style="margin-top:16px"><button class="ctrl play" onclick="var f=_djOk;_djOk=null;djModalCerrar();if(f)f();">'+esc(txtSi||'Sí')+'</button>'
+    +'<button class="ctrl" onclick="_djOk=null;djModalCerrar()">Cancelar</button></div>');
+}
 function verReglas(){
   var vs=Object.keys(VETADAS).map(function(k){return {v:k,c:(VETADAS[k]||{}).cancion||k,ts:(VETADAS[k]||{}).ts||0};}).sort(function(a,b){return b.ts-a.ts;});
   djModal('<h3>⚙️ Reglas de la rocola</h3>'
@@ -859,7 +873,7 @@ function guardarReglas(){
   db.ref('config/dj').set(o).then(function(){err.style.color='#22c55e';err.textContent='✅ Guardado. Ya aplica en la rocola de los clientes y aquí.';})
     .catch(function(){err.style.color='#ff6b8b';err.textContent='No se pudo guardar: este equipo no está autorizado en el POS.';});
 }
-function restaurarReglas(){if(!confirm('¿Volver a los valores de fábrica?'))return;db.ref('config/dj').remove().then(function(){setTimeout(verReglas,300);});}
+function restaurarReglas(){djConfirmar('¿Volver a los valores de fábrica?','↺ Sí, restaurar',function(){db.ref('config/dj').remove().then(function(){setTimeout(verReglas,300);});});}
 function quitarVeto(v){db.ref('djVetadas/'+v).remove().then(function(){setTimeout(verReglas,300);});}
 function hora12(h){var ap=h>=12?'pm':'am',x=h%12;return (x===0?12:x)+' '+ap;}
 function verNoche(){
@@ -925,7 +939,7 @@ function djPintar(items){
   var cont=document.getElementById('djResultados');
   if(!items||!items.length){cont.innerHTML='<div style="color:#888;padding:12px;font-size:13px">Sin resultados.</div>';return;}
   cont.innerHTML=items.map(function(it){
-    return'<div onclick="djAgregar(\''+it.v+'\',\''+encodeURIComponent(it.titulo)+'\',\''+encodeURIComponent(it.canal)+'\')" style="display:flex;gap:10px;align-items:center;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.09);border-radius:10px;padding:7px;margin-top:7px;cursor:pointer">'
+    return'<div onclick="djAgregar(\''+it.v+'\',\''+encA(it.titulo)+'\',\''+encA(it.canal)+'\')" style="display:flex;gap:10px;align-items:center;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.09);border-radius:10px;padding:7px;margin-top:7px;cursor:pointer">'
       +'<img src="'+it.thumb+'" style="width:70px;height:40px;border-radius:6px;object-fit:cover">'
       +'<div style="flex:1;min-width:0"><div style="font-size:13px;font-weight:700;line-height:1.2;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">'+esc(it.titulo)+'</div><div style="font-size:11px;color:#999">'+esc(it.canal)+'</div></div>'
     +'</div>';
@@ -981,8 +995,12 @@ function djAgregar(videoId,tituloEnc,canalEnc){
              ||historialRocola.find(function(p){return p.videoId===videoId && (Date.now()-(p.ts||0))<VENTANA_REPETIR;});
   if(reciente){
     var minsRest=Math.ceil((VENTANA_REPETIR-(Date.now()-reciente.ts))/60000);
-    if(!confirm('🔁 "'+titulo+'" ya se pidió o sonó hace poco (libre en '+minsRest+' min).\n\n¿Agregarla de todas formas?'))return;
+    djConfirmar('🔁 "'+titulo+'" ya se pidió o sonó hace poco (libre en '+minsRest+' min).\n\n¿Agregarla de todas formas?','▶ Poner de todas formas',function(){_djAgregarYa(videoId,titulo,canal);});
+    return;
   }
+  _djAgregarYa(videoId,titulo,canal);
+}
+function _djAgregarYa(videoId,titulo,canal){
   var genero=document.getElementById('djGenero').value||'auto';
   if(genero==='auto')genero=detectarGenero(titulo,canal);
   var pedido={cancion:titulo,artista:canal,genero:genero,nombre:'DJ',videoId:videoId,ts:Date.now(),played:false};
@@ -1113,7 +1131,7 @@ function render(){
       +(p.artista?'<div class="ar">'+esc(p.artista)+'</div>':'')
       +((p.nombre||p.mesa)?'<div class="by">'+(p.mesa?'🪑 Mesa '+esc(String(p.mesa))+' · ':'')+'🙋 '+esc(p.nombre||'')+'</div>':'')+'</div>'
       +'<button class="play-now" onclick="reproducirYa(\''+p.key+'\')" title="Reproducir ya">▶</button>'
-      +'<button onclick="vetar(\''+esc(p.videoId||'')+'\',decodeURIComponent(\''+encodeURIComponent(p.cancion||'')+'\'))" title="Vetar: no volver a poner">🚫</button>'
+      +'<button onclick="vetar(\''+esc(p.videoId||'')+'\',decodeURIComponent(\''+encA(p.cancion||'')+'\'))" title="Vetar: no volver a poner">🚫</button>'
       +'<button onclick="quitar(\''+p.key+'\')">✕</button>'
     +'</div>';
   });
