@@ -218,48 +218,56 @@ function renderSetup(){
   var s=document.getElementById('setupScreen');
   if(YT_KEYS.length){arrancarConKeys();return;}
   s.innerHTML='<div class="setup"><b>🔑 Configuración inicial (una sola vez)</b><br>'
-    +'Pega tus API Keys de YouTube (Google Cloud → YouTube Data API v3). Puedes poner dos para tener más búsquedas al día; la segunda es opcional.<br>'
-    +'<input id="keyInput" placeholder="API Key 1 (obligatoria)">'
-    +'<input id="keyInput2" placeholder="API Key 2 (opcional, para más búsquedas)" style="margin-top:8px">'
+    +'Pega tus API Keys de YouTube (Google Cloud → YouTube Data API v3). La primera es obligatoria; las demás dan más búsquedas al día.<br>'
+    +keysCasillas('keyInput',[])
     +'<button onclick="guardarKey()">Guardar y empezar</button></div>';
 }
+// Hasta KEYS_MAX llaves: cuando una se agota, la consola pasa sola a la siguiente
+var KEYS_MAX=6;
+function keysCasillas(pref,vals){
+  var h='';
+  for(var i=0;i<KEYS_MAX;i++){
+    var v=String(vals[i]||'').replace(/"/g,'&quot;');
+    h+='<div style="font-size:12px;color:var(--t-s2);margin:8px 0 3px">Llave '+(i+1)+(i===0?' (obligatoria)':' (opcional)')+'</div>'
+      +'<input id="'+pref+(i+1)+'" placeholder="Pega aquí la API Key '+(i+1)+'" value="'+v+'" autocomplete="off" spellcheck="false">';
+  }
+  return h;
+}
+function keysLeer(pref){
+  var out=[];
+  for(var i=0;i<KEYS_MAX;i++){var el=document.getElementById(pref+(i+1));var v=((el||{}).value||'').trim();if(v&&out.indexOf(v)===-1)out.push(v);}
+  return out;
+}
 function guardarKey(){
-  var k1=document.getElementById('keyInput').value.trim();
-  var k2=(document.getElementById('keyInput2')||{}).value;k2=(k2||'').trim();
-  if(!k1){alert('Pega al menos la primera API key');return;}
-  var keys=[k1];if(k2)keys.push(k2);
+  var keys=keysLeer('keyInput');
+  if(!keys.length){alert('Pega al menos la primera API key');return;}
   YT_KEYS=keys;_keyIdx=0;setActiveKey();
   localStorage.setItem('a52_ytkeys',JSON.stringify(keys));
   // Guardar en Firebase para que cualquier equipo nuevo y la página de clientes las tomen solas
   db.ref('config/ytkeys').set(keys);
-  db.ref('config/ytkey').set(k1);  // compatibilidad con versión anterior
+  db.ref('config/ytkey').set(keys[0]);  // compatibilidad con versión anterior
   arrancarConKeys();
 }
 // Para editar las llaves después desde el DJ
 function reconfigurarKeys(){
   var s=document.getElementById('setupScreen');
-  var k1=YT_KEYS[0]||'', k2=YT_KEYS[1]||'';
   document.getElementById('mainLayout').style.display='none';
   s.innerHTML='<div class="setup"><b>🔑 Tus API Keys de YouTube</b><br>'
-    +'<div style="font-size:13px;color:#888;margin:6px 0">Cada llave da ~100 búsquedas al día. Pon dos para tener ~200. Pega una en cada casilla.</div>'
-    +'<div style="font-size:12px;color:var(--t-s2);margin-bottom:3px">Llave 1 (obligatoria)</div>'
-    +'<input id="kEdit1" placeholder="Pega aquí la primera API Key" value="'+k1.replace(/"/g,"&quot;")+'">'
-    +'<div style="font-size:12px;color:var(--t-s2);margin:8px 0 3px">Llave 2 (opcional)</div>'
-    +'<input id="kEdit2" placeholder="Pega aquí la segunda API Key" value="'+k2.replace(/"/g,"&quot;")+'">'
+    +'<div style="font-size:13px;color:#888;margin:6px 0">Cada llave da ~100 búsquedas al día. Cuando una se agota, la consola pasa sola a la siguiente. Cada llave debe venir de un proyecto distinto de Google Cloud: dos llaves del mismo proyecto comparten el mismo cupo.</div>'
+    +'<div style="font-size:12px;color:var(--t-s2)">Llave en uso ahora: '+(YT_KEYS.length?(_keyIdx+1)+' de '+YT_KEYS.length:'ninguna')+'</div>'
+    +keysCasillas('kEdit',YT_KEYS)
     +'<button onclick="guardarKeysEditadas()" style="margin-top:10px">💾 Guardar llaves</button>'
     +'<button onclick="cancelarEdicionKeys()" style="margin-top:8px;background:rgba(255,255,255,.1);color:#fff">Cancelar</button>'
     +'<div id="kEstado" style="margin-top:10px;font-size:13px"></div>'
     +'</div>';
 }
 function guardarKeysEditadas(){
-  var k1=(document.getElementById('kEdit1')||{}).value;k1=(k1||'').trim();
-  var k2=(document.getElementById('kEdit2')||{}).value;k2=(k2||'').trim();
-  if(!k1){document.getElementById('kEstado').innerHTML='<span style="color:#ff3b5c">⚠️ La primera llave es obligatoria.</span>';return;}
-  var keys=[k1];if(k2)keys.push(k2);
+  var keys=keysLeer('kEdit');
+  if(!keys.length){document.getElementById('kEstado').innerHTML='<span style="color:#ff3b5c">⚠️ La primera llave es obligatoria.</span>';return;}
   YT_KEYS=keys;_keyIdx=0;setActiveKey();
   localStorage.setItem('a52_ytkeys',JSON.stringify(keys));
   db.ref('config/ytkeys').set(keys);
-  db.ref('config/ytkey').set(k1);
+  db.ref('config/ytkey').set(keys[0]);
   document.getElementById('kEstado').innerHTML='<span style="color:var(--t-s2)">✓ Guardadas '+keys.length+' llave(s). Se sincronizan a todos los equipos.</span>';
   setTimeout(cancelarEdicionKeys,1200);
 }
@@ -960,7 +968,7 @@ function djBuscar(){
       var msg=(data.error.errors&&data.error.errors[0]&&data.error.errors[0].reason)||data.error.message||'error';
       // Si se agotó la cuota y hay otra llave, rotar y reintentar una vez
       if((msg==='rateLimitExceeded'||msg==='quotaExceeded')&&rotarKey()){
-        cont.innerHTML='<div style="color:#888;padding:12px;font-size:13px">🔄 Cambiando a la segunda llave...</div>';
+        cont.innerHTML='<div style="color:#888;padding:12px;font-size:13px">🔄 Cambiando a la llave '+(_keyIdx+1)+' de '+YT_KEYS.length+'...</div>';
         setTimeout(djBuscar,300);
         return;
       }
@@ -1173,6 +1181,12 @@ db.ref('musica').on('value',function(snap){
   if(playerReady&&!_avanzando&&(!actual||actual.played))reproducirCola();   // si está cambiando de canción, el cambio ya se encarga (si no, se perdía la precargada y el fundido)
 });
 
+// Si se cambian las llaves en otro equipo, este también las toma (sin recargar)
+db.ref('config/ytkeys').on('value',function(snap){
+  var k=snap.val();if(!k)return;k=Array.isArray(k)?k.filter(Boolean):Object.values(k).filter(Boolean);
+  if(!k.length||JSON.stringify(k)===JSON.stringify(YT_KEYS))return;
+  YT_KEYS=k;_keyIdx=0;setActiveKey();try{localStorage.setItem('a52_ytkeys',JSON.stringify(k));}catch(e){}
+});
 // Cargar llaves: primero las locales, si no hay, las de Firebase (equipo nuevo)
 (function cargarKeysYArrancar(){
   try{
