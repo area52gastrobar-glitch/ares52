@@ -173,21 +173,45 @@ function a52LlamadosLimpiar(){
   var d=getDb(),lim=a52Ahora()-12*60*60*1000;if(!d)return;
   Object.keys(a52Llamados).forEach(function(k){if(((a52Llamados[k]||{}).ts||0)<lim)d.ref('llamados/'+k).remove().catch(function(){});});
 }
+/* De qué sector es la mesa que llama (Antejardín, Piso 1…), para que quien atiende sepa a dónde ir.
+   1) Si el QR de la mesa trae el sector, es ese. 2) Si no, se busca el número entre las mesas del POS: si está en un solo
+   sector, es ese. 3) Si el mismo número existe en varios sectores, se prefiere la que tiene pedido abierto; si no se puede
+   saber, se dicen todos («Antejardín o Piso 1»). Devuelve {txt, duda} o null si no hay cómo saberlo. */
+function a52LlamadoSector(l){
+  var zs=(typeof ZONAS!=='undefined'&&ZONAS)||[];
+  var et=function(id){var z=zs.filter(function(x){return x.id===id;})[0];return String(z&&z.label?z.label:(id||'')).slice(0,30);};
+  var limpio=function(s){return String(s==null?'':s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/g,'');};
+  if(l&&l.zona){
+    var q=limpio(l.zona),z=zs.filter(function(x){return limpio(x.id)===q||limpio(x.label)===q;})[0];
+    return{txt:String(z&&z.label?z.label:l.zona).slice(0,30),duda:false};
+  }
+  var num=limpio(l&&l.mesa);if(!num)return null;
+  var cs=((typeof mesas!=='undefined'&&mesas)||[]).filter(function(m){return m&&!m.rapida&&limpio(m.num!=null?m.num:m.id)===num;});
+  if(!cs.length)return null;
+  var unicos=function(a){var v={},o=[];a.forEach(function(m){var e=et(m.zona);if(e&&!v[e]){v[e]=1;o.push(e);}});return o;};
+  var todos=unicos(cs);
+  if(todos.length<=1)return todos.length?{txt:todos[0],duda:false}:null;
+  var ped=(typeof pedidos!=='undefined'&&pedidos)||{};
+  var ocup=unicos(cs.filter(function(m){var p=ped[m.id]||ped[String(m.id)]||[];return p.some&&p.some(function(it){return it&&it.qty>0;});}));
+  if(ocup.length===1)return{txt:ocup[0],duda:false,porPedido:true};
+  return{txt:(ocup.length>1?ocup:todos).join(' o '),duda:true};
+}
 function a52LlamadosPintar(){
   var f=document.getElementById('a52-llamados'),pend=usuarioActivo?a52LlamadosPend():[];
   if(!pend.length){if(f)f.remove();return;}
   var nuevos=pend.filter(function(l){return !_llVistos[l._k];});
   pend.forEach(function(l){_llVistos[l._k]=1;});
   if(nuevos.length){
-    nuevos.forEach(function(l){try{_notifAdmin('🔔 Mesa '+l.mesa+' llama',(l.motivo||'Llama a la mesera')+(l.nota?' · «'+l.nota+'»':''),'a52-ll-'+l._k);}catch(e){}});
+    nuevos.forEach(function(l){try{var s=a52LlamadoSector(l);_notifAdmin('🔔 Mesa '+l.mesa+(s?' · '+s.txt:'')+' llama',(l.motivo||'Llama a la mesera')+(l.nota?' · «'+l.nota+'»':''),'a52-ll-'+l._k);}catch(e){}});
     try{var ctx=_sndAudio();if(ctx){[[880,140,0],[880,140,220],[1175,260,440]].forEach(function(n){var t0=ctx.currentTime+n[2]/1000,o=ctx.createOscillator(),g=ctx.createGain();o.type='sine';o.frequency.value=n[0];g.gain.setValueAtTime(0.0001,t0);g.gain.exponentialRampToValueAtTime(0.3,t0+0.02);g.gain.exponentialRampToValueAtTime(0.0001,t0+n[1]/1000);o.connect(g);g.connect(ctx.destination);o.start(t0);o.stop(t0+n[1]/1000+0.05);});}}catch(e){}
     try{if(navigator.vibrate)navigator.vibrate([200,100,200]);}catch(e){}
   }
   if(!f){f=document.createElement('div');f.id='a52-llamados';f.style.cssText='position:fixed;right:12px;top:70px;z-index:8900;width:min(320px,calc(100vw - 24px));display:flex;flex-direction:column;gap:8px;max-height:70vh;overflow-y:auto';document.body.appendChild(f);}
   f.innerHTML=pend.slice(0,8).map(function(l){
-    var min=Math.max(0,Math.round((a52Ahora()-(l.ts||0))/60000));
+    var min=Math.max(0,Math.round((a52Ahora()-(l.ts||0))/60000)),sec=null;try{sec=a52LlamadoSector(l);}catch(e){}
     return'<div style="background:#13131f;border:2px solid #f5a623;border-radius:14px;padding:11px 12px;box-shadow:0 12px 30px rgba(0,0,0,.6);color:#e8e8f5;font-size:12px">'
       +'<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><b style="font-size:16px;color:#f5a623">🔔 Mesa '+esc(String(l.mesa))+'</b><span style="color:#8a8ab5;font-size:10px">'+(min<1?'ahora':'hace '+min+' min')+'</span></div>'
+      +(sec?'<div class="a52-ll-sector" style="margin-top:3px;font-weight:800;font-size:14px;color:#fff">📍 '+esc(sec.txt)+'</div>'+(sec.duda?'<div style="color:#8a8ab5;font-size:10px">Hay mesa '+esc(String(l.mesa))+' en varios sectores</div>':''):'')
       +'<div style="margin:4px 0 2px;font-weight:700;font-size:13px">'+esc(l.motivo||'Llama a la mesera')+'</div>'
       +(l.nota?'<div style="color:#c9c9e8;font-style:italic">«'+esc(l.nota)+'»</div>':'')
       +(l.nombre?'<div style="color:#8a8ab5;font-size:11px;margin-top:2px">🙋 '+esc(l.nombre)+'</div>':'')

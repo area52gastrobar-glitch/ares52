@@ -4,8 +4,8 @@
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0"/>
 <title>{nombre} {tipo}</title>
-<script src="negocio.js?v=2026-11-18g"></script>
-<script src="comun.js?v=2026-11-18g"></script>
+<script src="negocio.js?v=2026-12-11a"></script>
+<script src="comun.js?v=2026-12-11a"></script>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Oswald:wght@200;300;400;600&display=swap" rel="stylesheet"/>
 <style>
 *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
@@ -718,6 +718,12 @@ body{padding-bottom:calc(70px + env(safe-area-inset-bottom))}
   function ocultar(i){var e=$(i);if(e)e.style.display='none';}
   // ── Mesa: viene en el QR de cada mesa (…?mesa=7) y se recuerda mientras la pestaña siga abierta
   var MESA=(function(){var m=(location.search.match(/[?&]mesa=([^&#]+)/)||[])[1];try{if(m)sessionStorage.setItem(LSK('mesa'),decodeURIComponent(m));return sessionStorage.getItem(LSK('mesa'))||'';}catch(e){return m?decodeURIComponent(m):'';}})().replace(/[^0-9A-Za-z -]/g,'').slice(0,6);
+  // ── Sector de la mesa (Antejardín, Piso 1…): solo viene en el QR cuando el mismo número de mesa existe en varios sectores.
+  //    Si se escanea otra mesa, el sector guardado de la anterior se borra.
+  var ZONA=(function(){var q=location.search,m=(q.match(/[?&]mesa=([^&#]+)/)||[])[1],z=(q.match(/[?&]zona=([^&#]+)/)||[])[1],v='';
+    try{z=z?decodeURIComponent(z.replace(/\+/g,' ')):'';}catch(e){z='';}
+    try{if(m){if(z)sessionStorage.setItem(LSK('zona'),z);else sessionStorage.removeItem(LSK('zona'));}v=sessionStorage.getItem(LSK('zona'))||'';}catch(e){v=z;}
+    return String(v).replace(/[<>"'&]/g,'').trim().slice(0,30);})();
 
   // ── Datos del negocio
   $('c-sub').textContent=[N.tipo,N.ciudad].filter(Boolean).join(' · ');
@@ -763,7 +769,7 @@ body{padding-bottom:calc(70px + env(safe-area-inset-bottom))}
   function estado(e,a,b){$('cll-form').style.display='none';$('cll-est').style.display='';$('cll-est-e').textContent=e;$('cll-est-a').textContent=a;$('cll-est-b').textContent=b;}
   function abrir(){
     if(!MESA)return;
-    $('cll-mesa').textContent=MESA;
+    $('cll-mesa').textContent=MESA+(ZONA?' · '+ZONA:'');
     if(!escucha){$('cll-est').style.display='none';$('cll-form').style.display='';$('cll-err').textContent='';chips();
       try{var n=localStorage.getItem(LSK('nombreCliente'));if(n&&!$('cll-nombre').value)$('cll-nombre').value=n;}catch(e){}}
     $('cll').classList.add('on');
@@ -776,7 +782,7 @@ body{padding-bottom:calc(70px + env(safe-area-inset-bottom))}
     if(Date.now()-ult<45000){err.textContent='Ya avisamos hace un momento. Espera unos segundos.';return;}
     var nota=$('cll-nota').value.trim().slice(0,80),nombre=$('cll-nombre').value.trim().slice(0,40);
     var ll={mesa:MESA,motivo:String(motivos[sel]).slice(0,60),ts:Date.now(),atendido:false};
-    if(nota)ll.nota=nota;if(nombre)ll.nombre=nombre;
+    if(nota)ll.nota=nota;if(nombre)ll.nombre=nombre;if(ZONA)ll.zona=ZONA;
     b.disabled=true;b.textContent='Avisando...';
     var r=db.ref('llamados').push(ll);
     r.then(function(){

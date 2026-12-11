@@ -71,7 +71,7 @@ h2{font-size:11px;letter-spacing:2px;color:var(--muted);text-transform:uppercase
   <div class="field">
     <label>El QR lleva a:</label>
     <input id="qr-url" value="" />
-    <div class="hint">Se le agrega <b>mesa=N°</b> a cada tarjeta automáticamente: así la rocola y el llamado a la mesera saben de qué mesa vienen.</div>
+    <div class="hint">Se le agrega <b>mesa=N°</b> a cada tarjeta automáticamente: así la rocola y el llamado a la mesera saben de qué mesa vienen. Si un mismo número de mesa existe en dos sectores, también se agrega el sector.</div>
   </div>
 
   <div>
@@ -110,8 +110,8 @@ h2{font-size:11px;letter-spacing:2px;color:var(--muted);text-transform:uppercase
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
-<script src="negocio.js?v=2026-11-18g"></script>
-<script src="comun.js?v=2026-11-18g"></script>
+<script src="negocio.js?v=2026-12-11a"></script>
+<script src="comun.js?v=2026-12-11a"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
@@ -303,7 +303,10 @@ function makeCardCanvas(mesa){
   var qrX=(CARD_W-qrSize)/2, qrY=602;
   var url=document.getElementById('qr-url').value.trim();
   var sep=url.indexOf('?')>=0?'&':'?';
-  drawQR(ctx, url+sep+'mesa='+mesa.num, qrX, qrY, qrSize);
+  // Si el mismo número de mesa existe en más de un sector, el QR lleva también el sector, para que el aviso diga a dónde ir.
+  // Con números que no se repiten el QR queda igual que siempre (no hay que volver a imprimir tarjetas).
+  var repetida=mesa.zone&&getMesas().filter(function(x){return String(x.num)===String(mesa.num);}).length>1;
+  drawQR(ctx, url+sep+'mesa='+mesa.num+(repetida?'&zona='+encodeURIComponent(String(mesa.zone).slice(0,30)):''), qrX, qrY, qrSize);
 
   // Pie
   ctx.fillStyle='#e8d5ff';
