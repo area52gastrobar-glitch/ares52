@@ -20,6 +20,8 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:0;bac
 .layout{display:grid;grid-template-columns:1fr 380px;gap:0;height:calc(100vh - 67px);position:relative;z-index:1}
 @media(max-width:880px){.layout{grid-template-columns:1fr;height:auto}}
 .player-side{padding:18px;display:flex;flex-direction:column;gap:14px}
+.player-box:fullscreen{border-radius:0;border:0;aspect-ratio:auto;width:100vw;height:100vh;box-shadow:none}
+.player-box:fullscreen #btnFullRocola{opacity:0}.player-box:fullscreen:hover #btnFullRocola{opacity:1}
 .player-box{background:#000;border-radius:16px;overflow:hidden;aspect-ratio:16/9;width:100%;border:1px solid rgba(var(--t-c3-rgb),.3);box-shadow:0 0 24px rgba(var(--t-c3-rgb),.15)}
 .now{background:rgba(var(--t-b2-rgb),.75);border:1px solid rgba(var(--t-s2-rgb),.45);border-radius:14px;padding:16px;box-shadow:0 0 20px rgba(var(--t-s2-rgb),.15),inset 0 0 26px rgba(var(--t-s2-rgb),.04);animation:pulso 3s ease-in-out infinite}
 @keyframes pulso{0%,100%{box-shadow:0 0 14px rgba(var(--t-s2-rgb),.12)}50%{box-shadow:0 0 26px rgba(var(--t-s2-rgb),.3)}}
@@ -86,10 +88,11 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:0;bac
 <div id="setupScreen"></div>
 <div class="layout" id="mainLayout" style="display:none">
   <div class="player-side">
-    <div class="player-box" style="position:relative">
+    <div class="player-box" id="playerBox" style="position:relative">
       <div id="ytplayerA" style="position:absolute;top:0;left:0;width:100%;height:100%"></div>
       <div id="ytplayerB" style="position:absolute;top:0;left:0;width:100%;height:100%;opacity:0;pointer-events:none"></div>
       <iframe id="promoFrame" src="" style="display:none;position:absolute;top:0;left:0;width:100%;height:100%;border:0;background:#000;z-index:10" allow="autoplay; fullscreen" allowfullscreen></iframe>
+      <button id="btnFullRocola" onclick="pantallaCompletaRocola()" title="Pantalla completa (tecla F)" style="position:absolute;top:10px;right:10px;background:rgba(0,0,0,.6);color:#fff;border:1px solid rgba(255,255,255,.3);border-radius:8px;padding:8px 12px;font-size:13px;font-weight:700;cursor:pointer;z-index:9;transition:opacity .3s">⛶ Pantalla completa</button>
       <button id="btnFullPromo" onclick="pantallaCompletaPromo()" style="display:none;position:absolute;bottom:10px;right:10px;background:rgba(0,0,0,.6);color:#fff;border:1px solid rgba(255,255,255,.3);border-radius:8px;padding:8px 12px;font-size:13px;font-weight:700;cursor:pointer;z-index:11">⛶ Pantalla completa</button>
     </div>
     <div class="now">
@@ -288,7 +291,7 @@ function crearPlayer(){
   ['A','B'].forEach(function(suf,idx){
     players[idx]=new YT.Player('ytplayer'+suf,{
       height:'100%',width:'100%',
-      playerVars:{autoplay:0,controls:1,rel:0,playsinline:1},
+      playerVars:{autoplay:0,controls:1,rel:0,playsinline:1,fs:0},  // fs:0: la pantalla completa de YouTube solo agranda un reproductor y al cambiar de canción queda en negro; se usa la de la caja
       events:{
         'onReady':function(){_readyCount++;if(_readyCount>=2){playerReady=true;reproducirCola();}},
         'onStateChange':function(e){ onStateDual(idx,e); },
@@ -572,6 +575,19 @@ function reproducirPedido(pedido){
   render();
 }
 
+// Pantalla completa de toda la caja (los dos reproductores y el video promo): así el cambio de canción se sigue viendo
+function pantallaCompletaRocola(){
+  var box=document.getElementById('playerBox');if(!box)return;
+  if(document.fullscreenElement){if(document.exitFullscreen)document.exitFullscreen();return;}
+  if(box.requestFullscreen)box.requestFullscreen();else if(box.webkitRequestFullscreen)box.webkitRequestFullscreen();
+}
+document.addEventListener('keydown',function(e){
+  var t=e.target&&e.target.tagName;if(t==='INPUT'||t==='TEXTAREA'||t==='SELECT')return;
+  if(e.key==='f'||e.key==='F'){e.preventDefault();pantallaCompletaRocola();}
+});
+document.addEventListener('fullscreenchange',function(){
+  var b=document.getElementById('btnFullRocola');if(b)b.textContent=document.fullscreenElement?'✕ Salir de pantalla completa':'⛶ Pantalla completa';
+});
 function mostrarActivo(){
   var a=document.getElementById('ytplayerA'), b=document.getElementById('ytplayerB');
   if(!a||!b)return;
