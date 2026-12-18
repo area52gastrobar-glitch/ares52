@@ -334,6 +334,11 @@ body.cliente-mode #doc{
   .footer-contact{gap:2px!important;}
   .footer-contact span{font-size:10px!important;letter-spacing:1.5px!important;}
 }
+
+/* 🔒 Cocina cerrada (solo en pantalla: al imprimir la carta sale normal) */
+.cocina-tag{display:inline-block;margin-left:8px;padding:1px 8px;border-radius:999px;background:#b91c1c;color:#fff;font:700 11px/1.6 Rajdhani,system-ui,sans-serif;letter-spacing:.4px;vertical-align:middle;white-space:nowrap}
+@media screen{.cocina-off{opacity:.5;filter:grayscale(.7)}.cocina-off .cocina-tag{opacity:1}}
+@media print{.no-imprimir{display:none!important}}
 </style>
 </head>
 <body>
@@ -553,6 +558,21 @@ function esc(s){return(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace
 setModo(document.documentElement.classList.contains('tema-claro')?'claro':'oscuro');
 window.addEventListener('marca-tema',function(){setModo(document.documentElement.classList.contains('tema-claro')?'claro':'oscuro');});
 
+/* 🔒 Cocina cerrada: el personal la cierra desde el programa; aquí la comida queda marcada y sale el aviso */
+var cocinaCierre=null;
+function cocinaCerrada(){var c=cocinaCierre;return !!(c&&c.cerrada===true&&(!c.hasta||Date.now()<Number(c.hasta)));}
+function esComidaCarta(p){return !!p&&(p.esComida===true||/cocina|comida/i.test(String(p.cat||"")));}
+function avisoCocina(){
+  var a=document.getElementById("aviso-cocina");
+  if(!cocinaCerrada()){if(a)a.style.display="none";return;}
+  if(!a){a=document.createElement("div");a.id="aviso-cocina";a.className="no-imprimir";
+    a.style.cssText="position:sticky;top:0;z-index:50;background:#b91c1c;color:#fff;text-align:center;padding:11px 14px;font:700 15px/1.35 Rajdhani,system-ui,sans-serif;letter-spacing:.3px;box-shadow:0 3px 12px rgba(0,0,0,.45)";
+    document.body.insertBefore(a,document.body.firstChild);}
+  a.innerHTML="🔒 La cocina ya cerró por hoy<div style=\"font-weight:500;font-size:13px;opacity:.92\">Seguimos atendiendo con bebidas, cervezas y licores.</div>";
+  a.style.display="block";
+}
+setInterval(function(){var antes=!!window._ccAntes,ahora=cocinaCerrada();if(antes!==ahora){window._ccAntes=ahora;avisoCocina();if(menuData.length)regenerar();}},60000);
+
 function recargar(){
   document.getElementById("status").textContent="⏳ Cargando carta desde Firebase...";
   var _usa=function(v){
@@ -569,6 +589,7 @@ function recargar(){
   db.ref("cartaPublica").on("value",function(snap){var v=snap.val();if(v)_usa(v);else _deMenu();},_deMenu);
   db.ref("config/fotos").on("value",function(snap){fotosData=snap.val()||{};if(menuData.length)regenerar();},function(){});
   db.ref("combos").on("value",function(snap){var v=snap.val();combosData=v?Object.values(v).filter(function(c){return c&&c.nombre;}):[];if(menuData.length)regenerar();});
+  db.ref("config/cocinaCerrada").on("value",function(snap){cocinaCierre=snap.val()||null;window._ccAntes=cocinaCerrada();avisoCocina();if(menuData.length)regenerar();},function(){});
   db.ref("promos").on("value",function(snap){var v=snap.val();promosData=v?(Array.isArray(v)?v:Object.values(v)).filter(function(p){return p&&p.on!==false;}):[];if(menuData.length)regenerar();});
 }
 
@@ -602,10 +623,11 @@ function regenerar(){
             +'<span style="font-family:Orbitron,sans-serif;font-weight:700;font-size:14px;white-space:nowrap;color:'+color+'">'+fmt(v.precio||0)+'</span>':'')
         +'</div>';
       }).join(''):'';
-      return'<div class="menu-item'+(fotoDe(p.id)?' con-foto':'')+'">'
+      var _cc=cocinaCerrada()&&esComidaCarta(p);
+      return'<div class="menu-item'+(fotoDe(p.id)?' con-foto':'')+(_cc?' cocina-off':'')+'">'
         +'<span class="item-emoji">'+(fotoDe(p.id)?'<img src="'+fotoDe(p.id)+'" alt="" onclick="verFoto(this.src)" style="width:56px;height:56px;border-radius:10px;object-fit:cover;display:block;cursor:zoom-in">':(p.emoji||"·"))+"</span>"
         +'<div style="flex:0 1 auto;min-width:0">'
-        +'<span class="item-name">'+esc(p.nombre)+"</span>"
+        +'<span class="item-name">'+esc(p.nombre)+"</span>"+(_cc?'<span class="cocina-tag no-imprimir">🔒 Cocina cerrada</span>':'')
         +(p.descripcion?'<div style="font-size:14px;color:#bbb;font-style:italic;margin-top:3px;line-height:1.4">'+esc(p.descripcion)+'</div>':'')
         +varsHtml
         +cubHtml
@@ -661,10 +683,11 @@ function regenerar(){
         var tam=ing.varianteNombre?' '+esc(ing.varianteNombre):(ing.varElegir?' (tamaño a elegir)':'');
         return (pm?(pm.emoji||'')+' '+esc(pm.nombre):'Producto')+tam+(ing.cantidad>1?' ×'+ing.cantidad:'');
       }).join(' · ');
-      return'<div style="background:linear-gradient(135deg,rgba(var(--t-s-rgb),.10),rgba(var(--t-p-rgb),.10));border:1px solid rgba(var(--t-s-rgb),.35);border-radius:14px;padding:14px 16px;margin-bottom:10px;box-shadow:0 0 24px rgba(var(--t-s-rgb),.10)">'
+      var _ccCb=cocinaCerrada()&&(c.ingredientes||[]).some(function(ing){if(!ing)return false;if(ing.tipo==='categoria')return /cocina|comida/i.test(String(ing.cat||''))||menuData.some(function(m){return (m.cat===ing.cat||m.subcat===ing.cat)&&esComidaCarta(m);});return esComidaCarta(menuData.find(function(m){return m.id===ing.prodId||m.id===ing.pid;}));});
+      return'<div class="'+(_ccCb?'cocina-off':'')+'" style="background:linear-gradient(135deg,rgba(var(--t-s-rgb),.10),rgba(var(--t-p-rgb),.10));border:1px solid rgba(var(--t-s-rgb),.35);border-radius:14px;padding:14px 16px;margin-bottom:10px;box-shadow:0 0 24px rgba(var(--t-s-rgb),.10)">'
         +'<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px">'
           +'<div style="flex:1">'
-            +'<div style="font-family:\'Orbitron\',sans-serif;font-weight:700;font-size:16px;color:'+comboColor+';text-shadow:0 0 12px '+comboColor+'55">'+(c.emoji||'🎁')+' '+esc(c.nombre)+'</div>'
+            +'<div style="font-family:\'Orbitron\',sans-serif;font-weight:700;font-size:16px;color:'+comboColor+';text-shadow:0 0 12px '+comboColor+'55">'+(c.emoji||'🎁')+' '+esc(c.nombre)+(_ccCb?' <span class="cocina-tag no-imprimir">🔒 Cocina cerrada</span>':'')+'</div>'
             +(ings?'<div style="font-family:\'Rajdhani\',sans-serif;font-size:13px;color:var(--muted);margin-top:4px;line-height:1.4">'+ings+'</div>':'')
           +'</div>'
           +(showPrice?'<div style="font-family:\'Orbitron\',sans-serif;font-weight:700;font-size:17px;color:'+comboColor+';white-space:nowrap">'+fmt(c.precio)+'</div>':'')
