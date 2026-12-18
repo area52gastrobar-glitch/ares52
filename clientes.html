@@ -788,14 +788,25 @@ body{padding-bottom:calc(70px + env(safe-area-inset-bottom))}
     $('cll').classList.add('on');
   }
   function cerrar(){$('cll').classList.remove('on');}
+  // 🛡 Código propio de este celular (no identifica a la persona): el bar puede bloquear a quien abusa de los llamados
+  var DISP=(function(){var k=LSK('disp'),d='';try{d=localStorage.getItem(k)||'';}catch(e){}
+    if(!/^[a-z0-9]{12}$/.test(d)){d='';var abc='abcdefghijkmnpqrstuvwxyz23456789';for(var i=0;i<12;i++)d+=abc.charAt(Math.floor(Math.random()*abc.length));try{localStorage.setItem(k,d);}catch(e){}}
+    return d;})();
+  var GUARDIA={};
+  (function oir(){var db=window._cxDb;if(!db){setTimeout(oir,700);return;}db.ref('config/llamadosGuardia').on('value',function(s){GUARDIA=s.val()||{};},function(){});})();
+  function llamadoFrenado(){
+    var g=GUARDIA||{},km='m'+String(MESA||'').replace(/[^A-Za-z0-9]/g,'').slice(0,8),ms=g.mesa&&g.mesa[km];
+    return g.off===true||!!(g.dev&&g.dev[DISP])||!!(ms&&Number(ms.hasta)>Date.now());
+  }
   function enviar(){
     var db=window._cxDb,err=$('cll-err'),b=$('cll-ok');
+    if(llamadoFrenado()){err.textContent='Por ahora no podemos recibir el llamado por aquí. Acércate a la barra o avísale a quien te atiende.';return;}
     if(!db){err.textContent='Sin conexión. Revisa el internet e intenta de nuevo.';return;}
     var ult=0;try{ult=parseInt(localStorage.getItem(LSK('ultLlamado'))||'0');}catch(e){}
     if(Date.now()-ult<45000){err.textContent='Ya avisamos hace un momento. Espera unos segundos.';return;}
     var nota=$('cll-nota').value.trim().slice(0,80),nombre=$('cll-nombre').value.trim().slice(0,40);
     var ll={mesa:MESA,motivo:String(motivos[sel]).slice(0,60),ts:Date.now(),atendido:false};
-    if(nota)ll.nota=nota;if(nombre)ll.nombre=nombre;if(ZONA)ll.zona=ZONA;
+    if(nota)ll.nota=nota;if(nombre)ll.nombre=nombre;if(ZONA)ll.zona=ZONA;ll.d=DISP;
     b.disabled=true;b.textContent='Avisando...';
     var r=db.ref('llamados').push(ll);
     r.then(function(){
