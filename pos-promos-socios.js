@@ -1442,7 +1442,7 @@ function abrirPagoCredito(deudaId){
     var nombre,pr;
     if(it.isCustom){nombre='✏️ '+esc(it.customNombre||it.nombre||'');pr=it.customPrecio||0;}
     else if(it.isCombo){nombre='🎁 '+esc(it.comboNombre||'');pr=it.comboPrecio||0;}
-          else if(it.isCubetazoMix){nombre='🪣 Cubetazo mixto ('+(it.cubMixDetalle||[]).map(function(dd){return dd.cantidad+'×'+dd.emoji;}).join(' ')+')';pr=it.cubMixPrecio||0;}
+          else if(it.isCubetazoMix){nombre='🪣 '+esc(it.cubMixNombre||'Cubetazo mixto')+' ('+(it.cubMixDetalle||[]).map(function(dd){return dd.cantidad+'×'+dd.emoji;}).join(' ')+')';pr=it.cubMixPrecio||0;}
     else{var p=menu.find(function(m){return Number(m.id)===Number(it.pid);});nombre=(it.cubeta?'🪣 ':'')+esc((p&&p.nombre)||it.nombre||'?')+(it.varianteNombre?' ('+it.varianteNombre+')':'');pr=it.variantePrecio||(it.cubeta?(p&&p.cubeta||((p&&p.precio||0)*5)):((p&&p.precio)||0));}
     return'<div style="display:flex;justify-content:space-between;font-size:12px;padding:3px 0;border-bottom:1px solid var(--border)">'
       +'<span>'+nombre+' ×'+it.qty+'</span>'

@@ -7,6 +7,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@400;500;600;700&family=Oswald:wght@300;400;600&display=swap" rel="stylesheet"/>
 <script src="negocio.js?v=2026-11-18g"></script>
 <script src="comun.js?v=2026-11-18g"></script>
+<script src="pos-petaco.js?v=2026-12-30a"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
 <style>
@@ -590,6 +591,7 @@ function recargar(){
   db.ref("config/fotos").on("value",function(snap){fotosData=snap.val()||{};if(menuData.length)regenerar();},function(){});
   db.ref("combos").on("value",function(snap){var v=snap.val();combosData=v?Object.values(v).filter(function(c){return c&&c.nombre;}):[];if(menuData.length)regenerar();});
   db.ref("config/cocinaCerrada").on("value",function(snap){cocinaCierre=snap.val()||null;window._ccAntes=cocinaCerrada();avisoCocina();if(menuData.length)regenerar();},function(){});
+  if(typeof petLeer==="function")db.ref("config/petacos").on("value",function(snap){petacos=petLeer(snap.val());if(menuData.length)regenerar();},function(){});
   db.ref("promos").on("value",function(snap){var v=snap.val();promosData=v?(Array.isArray(v)?v:Object.values(v)).filter(function(p){return p&&p.on!==false;}):[];if(menuData.length)regenerar();});
 }
 
@@ -613,6 +615,7 @@ function regenerar(){
     function _menuItem(p){
       var cubHtml=(showCubeta&&p.esCerveza&&p.cubeta)
         ?'<div style="display:inline-block;background:rgba(var(--t-o2-rgb),0.13);border:1px solid rgba(var(--t-o2-rgb),0.33);border-radius:4px;padding:1px 6px;margin-top:3px;font-size:11px;font-weight:700;color:var(--t-o2);letter-spacing:1px">🪣 CUBETAZO '+fmt(p.cubeta)+'</div>':"";
+      if(showCubeta&&typeof petActivos==="function")cubHtml+=petActivos([p]).map(function(k){return'<div style="display:inline-block;background:rgba(var(--t-o2-rgb),0.13);border:1px solid rgba(var(--t-o2-rgb),0.33);border-radius:4px;padding:1px 6px;margin:3px 4px 0 0;font-size:11px;font-weight:700;color:var(--t-o2);letter-spacing:1px">📦 PETACO x'+k.tam+' '+fmt(k.precio)+'</div>';}).join("");
       var vars=p.variantes?(Array.isArray(p.variantes)?p.variantes:Object.values(p.variantes)):[];
       // 📏 Producto con tamaños (Alitas x8/x16/x24, Pizza personal/mediana...): una línea por tamaño
       var varsHtml=vars.length?vars.map(function(v){

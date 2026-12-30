@@ -290,7 +290,7 @@ function renderVentas(){
   var totV=hoyV.reduce(function(a,v){return a+v.total;},0);
   var cubetazos=hoyV.reduce(function(a,v){
     var its=v.items?(Array.isArray(v.items)?v.items:Object.values(v.items)):[];
-    return a+its.reduce(function(b,i){return b+((i.cubeta||i.isCubetazoMix)?(i.qty||1):0);},0);
+    return a+its.reduce(function(b,i){return b+((i.cubeta||(i.isCubetazoMix&&!/^Petaco /.test(i.cubMixNombre||'')))?(i.qty||1):0);},0);
   },0);
   var porPago={};hoyV.forEach(function(v){
     if(v.pagos&&v.pagos.length){v.pagos.forEach(function(p){porPago[p.fp]=(porPago[p.fp]||0)+p.monto;});}
@@ -317,7 +317,7 @@ function renderVentas(){
           var km='p_'+dd.nombre;
           if(!porProd[km])porProd[km]={nombre:dd.nombre,emoji:dd.emoji||'🍺',qty:0,total:0};
           porProd[km].qty+=dd.cantidad*(it.qty||1);
-          porProd[km].total+=(dd.precioUnidad||0)*dd.cantidad*(it.qty||1);
+          porProd[km].total+=(it.cubMixPrecio&&it.cubMixTam?Math.round(it.cubMixPrecio*dd.cantidad/it.cubMixTam):(dd.precioUnidad||0)*dd.cantidad)*(it.qty||1);
         });
         return;
       }
@@ -357,7 +357,7 @@ function renderVentas(){
           var km='p_'+dd.nombre;
           if(!porProd[km])porProd[km]={nombre:dd.nombre,emoji:dd.emoji||'🍺',qty:0,total:0};
           porProd[km].enMesa=(porProd[km].enMesa||0)+dd.cantidad*(it.qty||1);
-          porProd[km].enMesaTotal=(porProd[km].enMesaTotal||0)+(dd.precioUnidad||0)*dd.cantidad*(it.qty||1);
+          porProd[km].enMesaTotal=(porProd[km].enMesaTotal||0)+(it.cubMixPrecio&&it.cubMixTam?Math.round(it.cubMixPrecio*dd.cantidad/it.cubMixTam):(dd.precioUnidad||0)*dd.cantidad)*(it.qty||1);
         });
         return;
       }
@@ -441,7 +441,7 @@ function renderVentas(){
           var nombre,pr;
           if(it.isCustom){nombre='✏️ '+esc(it.customNombre||'');pr=it.customPrecio||0;}
           else if(it.isCombo){nombre='🎁 '+esc(it.comboNombre||'');pr=it.comboPrecio||0;}
-          else if(it.isCubetazoMix){nombre='🪣 Cubetazo mixto ('+(it.cubMixDetalle||[]).map(function(dd){return dd.cantidad+'×'+dd.emoji;}).join(' ')+')';pr=it.cubMixPrecio||0;}
+          else if(it.isCubetazoMix){nombre='🪣 '+esc(it.cubMixNombre||'Cubetazo mixto')+' ('+(it.cubMixDetalle||[]).map(function(dd){return dd.cantidad+'×'+dd.emoji;}).join(' ')+')';pr=it.cubMixPrecio||0;}
           else{
             var p=menu.find(function(m){return m.id==it.pid;});  // == to handle string/int mismatch
             var pNombre=p?p.nombre:(it.nombre||it.prodNombre||('Producto #'+it.pid));
@@ -854,7 +854,7 @@ function histTodasVentas(){
         var nombre,pr;
         if(it.isCustom){nombre='✏️ '+esc(it.customNombre||'');pr=it.customPrecio||0;}
         else if(it.isCombo){nombre='🎁 '+esc(it.comboNombre||'');pr=it.comboPrecio||0;}
-        else if(it.isCubetazoMix){nombre='🪣 Cubetazo mixto ('+(it.cubMixDetalle||[]).map(function(dd){return dd.cantidad+'×'+dd.emoji;}).join(' ')+')';pr=it.cubMixPrecio||0;}
+        else if(it.isCubetazoMix){nombre='🪣 '+esc(it.cubMixNombre||'Cubetazo mixto')+' ('+(it.cubMixDetalle||[]).map(function(dd){return dd.cantidad+'×'+dd.emoji;}).join(' ')+')';pr=it.cubMixPrecio||0;}
         else{var p=menu.find(function(m){return m.id==it.pid;});nombre=(p?p.emoji+' '+esc(p.nombre):(it.nombre||'?'))+(it.varianteNombre?' ('+it.varianteNombre+')':'')+(it.cubeta?' 🪣':'');pr=it.variantePrecio||(it.cubeta?(p&&p.cubeta||(p&&p.precio||0)*5):(p?p.precio:0));}
         return'<div style="display:flex;justify-content:space-between;font-size:11px;color:var(--muted);padding:1px 0"><span>'+nombre+' ×'+it.qty+'</span><span>'+fmt(pr*it.qty)+'</span></div>';
       }).join('')+'</div>'):'';
