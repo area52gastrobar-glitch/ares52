@@ -85,7 +85,11 @@ function petActivos(lista){return petacos.filter(function(k){return k.on!==false
   window.renderPanelPedido=function(){
     var h=_panel.apply(this,arguments);
     if(!a52Mod('cubetazos')||!petActivos(menu).length)return h;
-    return h.replace('</div><div id="bp-zona">','<button onclick="abrirPetaco()" style="background:#a855f722;color:#c084fc;border:1px solid #a855f755;border-radius:99px;padding:4px 12px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap">📦 Petaco</button></div><div id="bp-zona">');
+    // Arriba del buscador, uno por petaco y con su precio: así no se pierde entre las categorías
+    var i=h.indexOf('<input id="busq-ped"'),j=i<0?-1:h.lastIndexOf('<div',i);if(j<0)return h;
+    var fila='<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">'+petActivos(menu).map(function(k){
+      return '<button onclick="abrirPetaco(\''+esc(k.id)+'\')" style="flex:1 1 150px;background:#a855f722;color:#d8b4fe;border:1px solid #a855f7;border-radius:10px;padding:11px 12px;font-size:13px;font-weight:800;cursor:pointer">📦 '+esc(etiqueta(k))+' · '+fmt(k.precio)+'</button>';}).join('')+'</div>';
+    return h.slice(0,j)+fila+h.slice(j);
   };
   if(typeof cmdPintar==='function'){
     var _cmdP=cmdPintar;
